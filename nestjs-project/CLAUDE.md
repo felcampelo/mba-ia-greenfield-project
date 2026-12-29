@@ -84,7 +84,9 @@ curl http://localhost:3000
 
 ### Test execution
 
-Integration and e2e suites share a single test database. They **must** be run with `--runInBand`:
+Every Jest run uses a dedicated database, never the development one: `src/test/global-setup.ts` drops and recreates `${DB_NAME}_test` (`streamtube_test`) and applies the migrations before the first suite. Set `TEST_DB_NAME` (must end in `_test`) to use another database, e.g. to run the unit/integration and e2e commands at the same time.
+
+Within a run, integration and e2e suites share that single test database. They **must** be run with `--runInBand`:
 
 ```bash
 docker compose exec nestjs-api npm test -- --runInBand
