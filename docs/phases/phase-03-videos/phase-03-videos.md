@@ -170,7 +170,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Criar o vídeo como rascunho no momento em que o upload começa, já com a URL única e o multipart aberto no storage.
 
 **Route:** POST /videos
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-create.plan.md`
 **Authorization:** Authenticated
 
 **Technical actions:**
@@ -208,7 +208,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Informar quais partes já chegaram ao storage, para que o cliente retome o upload após uma falha de conexão.
 
 **Route:** GET /videos/{public_id}/upload
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-progress.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
@@ -243,7 +243,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Entregar URLs temporárias para o cliente enviar as partes direto ao storage, sem que os bytes passem pela API.
 
 **Route:** POST /videos/{public_id}/upload/parts
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-parts.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
@@ -277,7 +277,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Montar o arquivo no storage, conferir o tamanho real e disparar o processamento, de forma que a chamada possa ser repetida sem efeito duplicado.
 
 **Route:** POST /videos/{public_id}/upload/complete
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-complete.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
@@ -410,7 +410,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Expor os dados do vídeo na sua URL única, para o dono acompanhar o status, ver os metadados e a thumbnail.
 
 **Route:** GET /videos/{public_id}
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-details.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
@@ -443,7 +443,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Entregar ao dono uma URL temporária de reprodução, servida pelo storage com suporte a `Range`.
 
 **Route:** GET /videos/{public_id}/stream
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-stream.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
@@ -476,7 +476,7 @@ Entregar o upload de vídeos de até 10GB direto ao storage, com pré-cadastro a
 **Description:** Entregar ao dono uma URL temporária que baixa o arquivo original com o nome que ele tinha no envio.
 
 **Route:** GET /videos/{public_id}/download
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-download.plan.md`
 **Authorization:** Owner
 
 **Technical actions:**
