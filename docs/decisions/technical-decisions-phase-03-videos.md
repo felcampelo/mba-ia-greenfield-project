@@ -54,6 +54,7 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (BullMQ on Redis)** — It is the only option with an official NestJS 11 module, CommonJS packages and a mature backend, and it matches the diagram's separate queue container. The cost is one more service and a dual write that TD-14 must cover. Option C is the strongest alternative if avoiding Redis and getting an atomic enqueue matter more than ready-made integration. Because A and B share the same API, moving from Redis to PostgreSQL later stays cheap.
 
 **Decision:** A (BullMQ on Redis)
+**Libraries:** bullmq@^6.x, @nestjs/bullmq@^11.x, ioredis@^5.x
 
 ---
 
@@ -87,6 +88,10 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (S3 multipart with presigned part URLs)** — It is the only option where file bytes touch neither the API nor an extra service, and it resumes from what storage actually holds. The cost is more client logic. Proposed parameters: 10GB read as 10 GiB (10,737,418,240 bytes); 64 MiB parts (160 parts for the largest file, far below the 10,000 limit); part URLs valid for 1 hour and re-issued on demand; a 24-hour resume window, which is MinIO's default expiry for unfinished uploads. The declared size is checked at the start and the real object size again at completion, because the declaration alone is not trustworthy.
 
 **Decision:** A (S3 multipart with presigned part URLs) — with the proposed parameters: 10 GiB limit, 64 MiB parts, 1-hour part URLs, 24-hour resume window.
+
+**Revisions:**
+
+- 2026-12-29 — When the real object size differs in any way from the declared size at completion, the object is deleted and the video goes from `draft` to `error` with the reason recorded; the user starts a new upload (closes AMB-3). Rationale: Simple rule with no ambiguous state.
 
 ---
 
@@ -148,6 +153,7 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (AWS SDK v3)** — TD-02 depends on starting uploads and listing parts, which are public in this SDK and internal or protected in the other. What is lost is only brevity.
 
 **Decision:** A (AWS SDK for JavaScript v3)
+**Libraries:** @aws-sdk/client-s3@^3.x, @aws-sdk/s3-request-presigner@^3.x
 
 ---
 
@@ -181,6 +187,10 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (community fork, pinned)** — It is the only option that starts with a plain `docker compose up` on a clean machine, with no license and no build. The risk is trusting a third-party image, limited here because it is used only locally and the application speaks standard S3. Option C is the fallback if only original MinIO code is acceptable.
 
 **Decision:** A (Community fork image `pgsty/silo`, pinned by tag)
+
+**Revisions:**
+
+- 2026-12-29 — Integration and E2E tests use the same S3-compatible container from Compose, with dedicated test buckets. This prevails over the testing guide's local-filesystem storage strategy, which must be updated during implementation (closes IC-1). Rationale: A filesystem adapter cannot issue presigned URLs, assemble multipart uploads or answer `Range`, which would leave the core of the phase untested.
 
 ---
 
@@ -312,6 +322,10 @@ _Subprojects in scope:_
 
 **Decision:** A (Accept only web-playable MP4/WebM and serve the original)
 
+**Revisions:**
+
+- 2026-12-29 — Accepted codecs: MP4 with H.264 video and AAC audio; WebM with VP8, VP9 or AV1 video and Opus or Vorbis audio. A video with no audio track is accepted. HEVC and any other codec are rejected (closes AMB-2). Rationale: These are the best-supported combinations; HEVC support varies between browsers.
+
 ---
 
 ## TD-10: Streaming and Download Delivery
@@ -365,6 +379,10 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (owner only)** — Nothing in this phase lets a user publish, so nothing should be public yet. Widening access later is safer than restricting it. The cost is adjusting the rule in Phases 04 and 05.
 
 **Decision:** A (Owner only)
+
+**Revisions:**
+
+- 2026-12-29 — The unique URL (TD-12) returns the video's data in this phase: status, metadata, error reason and a signed thumbnail URL valid for 6 hours. It follows the same owner-only rule as streaming and download (closes AMB-4). Rationale: Follows the rules already decided for streaming and download.
 
 ---
 
@@ -430,6 +448,10 @@ _Subprojects in scope:_
 
 **Decision:** A (One processing status now, publication as a separate field in Phase 04)
 
+**Revisions:**
+
+- 2026-12-29 — The draft gets its title automatically from the original filename without the extension; the client does not send a title, and editing it belongs to Phase 04 (closes AMB-1). Rationale: Keeps the pre-registration automatic without entering the next phase's scope.
+
 ---
 
 ## TD-14: Processing Failure Handling
@@ -462,6 +484,10 @@ _Subprojects in scope:_
 **Recommendation:** **Option A (automatic retries, then `error`)** — Covers the common failures without adding something the phase does not ask for. Since the original is kept, Option B can be added later without changing data. Proposed parameters: 3 attempts, with exponential backoff starting at 30 seconds. Processing must be safe to repeat, because a queue can deliver the same job twice. If TD-01 is Option A or B, the gap between saving the status and enqueueing is covered by making "complete upload" repeatable and using the video ID as `jobId`: calling it again enqueues a missing job and ignores an existing one.
 
 **Decision:** A (Automatic retries, then `error`) — with the proposed parameters: 3 attempts, exponential backoff starting at 30 seconds.
+
+**Revisions:**
+
+- 2026-12-29 — The job is enqueued before the video leaves `draft`, and the status becomes `processing` only after the queue accepts the job. The worker must accept a video still in `draft`, because it may start before the status is saved. If enqueueing fails, the video stays in `draft` and "complete upload" can be called again, including when storage has already assembled the object (closes AMB-5). Rationale: Avoids videos stuck in `processing` without adding a periodic job.
 
 ---
 
