@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 10/16 completed
+**SIs:** 12/16 completed
 
 ### SI-03.1 — Preparar Serviços de Storage, Fila e FFmpeg no Docker
 - **Status:** completed
@@ -89,14 +89,24 @@
   - Leitura por HTTP medida fora da suíte, com um servidor local que conta os bytes enviados: MP4 de 2,73 GB com índice no fim, 4,7 MB nos metadados e 90,7 MB na thumbnail (0,6 s no total); MP4 de 1,01 GB com índice no início, 6,6 MB e 21,2 MB; WebM de 1,25 GB, 1,8 MB e 22,5 MB. Falta medir a memória da API durante o upload (SI-03.16).
 
 ### SI-03.11 — Processar Vídeo em Segundo Plano
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 25 passing (9 de integração)
+- **Observations:**
+  - O evento `failed` também dispara nas tentativas que serão repetidas. A rede de segurança só age quando o job terminou de vez (`finishedOn`).
+  - Os testes de integração simulam a queda do storage com um proxy TCP e usam intervalos curtos entre as tentativas; os 30 s reais são verificados no teste do producer (SI-03.5).
+  - `VideoProcessingModule` importa o `QueueModule` inteiro, porque é o registro da fila que ativa os consumidores no `@nestjs/bullmq`. O worker carrega o producer, mas não o usa.
+  - Se o banco ficar fora do ar justamente ao gravar o erro da última tentativa, o vídeo continua em `processing`. A falha fica no log e o job permanece na fila como `failed`.
 
 ### SI-03.12 — Executar Worker em Container Próprio
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 2 passing (integração)
+- **Observations:**
+  - Os quatro critérios foram verificados no ambiente real, com vídeos enviados pela API: processamento normal em menos de 1 s; worker parado (a API respondeu, o job esperou); parada no meio de um job (o worker terminou o vídeo antes de sair); morte abrupta no meio de um job (o container reiniciou e o vídeo ficou `ready` 60 s depois).
+  - `VideoProcessor` espera o job em `onModuleDestroy`. O `@nestjs/bullmq` 11.0.5 só fecha o worker na última etapa do encerramento, a mesma do storage e do banco.
+  - Os scripts do worker usam `exec`. Sem ele, o `npm` encerrava o shell e o Node morria no meio do job.
+  - `start:worker:dev` usa `--transpile-only`: a partida caiu de cerca de 65 s para 28 s. Os tipos continuam verificados pelo `tsc`.
+  - `buildTypeOrmOptions` saiu do `AppModule` para um arquivo próprio, usado pela API e pelo worker.
+  - `stop_grace_period: 1m` no compose, porque os 10 s padrão podem não bastar para terminar um job.
 
 ### SI-03.13 — Consultar Vídeo pela URL Única
 - **Status:** pending

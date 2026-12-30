@@ -37,6 +37,7 @@ Services:
 - `nestjs-api` — NestJS API, port `3000`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
 - `minio` — S3-compatible object storage, API on port `9000`, console on `http://localhost:9001`, user/password `streamtube`. Uses `pgsty/silo`, a community fork: MinIO no longer publishes its own images, and the executable is named `silo`
+- `video-worker` — consumes the `video-processing` queue (metadata and thumbnail with FFmpeg). Same code and image as the API, in its own process, with no HTTP port
 - `redis` — Redis 8, port `6379`, backs the BullMQ job queue. Must keep `maxmemory-policy noeviction`
 
 The development image includes FFmpeg because tests run in `nestjs-api`. The API process itself must never run it: video processing belongs to the worker.
@@ -58,6 +59,21 @@ docker compose logs db
 docker compose down
 ```
 
+### Video worker
+
+`docker compose up -d` also starts `video-worker`, unlike the API server, which is started by hand. On a fresh clone it keeps restarting until `npm install` runs in `nestjs-api`; after that it recovers by itself.
+
+```bash
+docker compose logs -f video-worker      # ready when it prints "Consuming queue video-processing"
+docker compose restart video-worker      # required after changing code: it has no watch mode
+docker compose stop video-worker         # the API keeps working; jobs wait in the queue
+```
+
+- It takes about 30 seconds to start, because the code is compiled from the mounted volume. Types are not checked at that point: run `npx tsc --noEmit`.
+- When stopped, it finishes the video in progress before exiting. If it dies instead, the queue delivers the video again about a minute after it is back.
+- The `start:worker:*` scripts use `exec` so that the stop signal reaches Node. Without it, the shell started by npm receives the signal and the job is cut in half.
+- Only this process consumes the queue: never import `VideoProcessingModule` in `AppModule`.
+
 ## Commands
 
 **Strict rule:** every `npm`, `npx`, `node`, `tsc`, and test command runs **inside the container**, never on the host. Running on the host causes env-var divergence (`DB_HOST` resolves to `localhost` instead of the Compose service), uses a different Node version, and produces results that do not reflect what runs in CI/prod.
@@ -68,6 +84,7 @@ docker compose down
 npm run start:dev                        # Dev server with hot-reload
 npm run build                            # Compile to dist/
 npm run start:prod                       # Run compiled build
+npm run start:worker:prod                # Run the compiled video worker
 
 npm test                                 # Unit tests
 npm run test:watch                       # Unit tests in watch mode

@@ -17,6 +17,26 @@ services:
       redis:
         condition: service_healthy
 
+  # Same code and image as the API, in its own process. It starts by itself, so
+  # until `npm install` runs for the first time it only fails and restarts.
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    command: npm run start:worker:dev
+    restart: on-failure
+    # Time to finish the video in progress; after that, the queue delivers it again.
+    stop_grace_period: 1m
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:17
     ports:
