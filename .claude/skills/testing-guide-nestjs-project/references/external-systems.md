@@ -37,48 +37,40 @@ How each external system is handled in tests. These strategies were confirmed wi
 
 ---
 
-## Object Storage — Local Filesystem
+## Object Storage — Real S3-Compatible Container (Docker)
 
-**Strategy:** Local filesystem storage in development and tests. S3 in production.
+**Strategy:** the same S3-compatible container the application uses (`minio` service in `compose.yaml`), with dedicated test buckets. Never a filesystem adapter: it cannot issue presigned URLs, assemble multipart uploads or answer `Range`, which is what the storage layer is about.
 
 **Approach:**
-- The storage layer should use an abstraction (e.g., `StorageService` interface) that allows switching between local filesystem and S3
-- In tests, use the local filesystem adapter — no mocking needed
-- Use a temporary directory for test uploads: `os.tmpdir()` or a dedicated `test-uploads/` directory
-- Clean up test files in `afterAll`
+- `src/test/global-setup.ts` points every Jest run at the `-test` buckets and makes `S3_PUBLIC_ENDPOINT` equal to `S3_ENDPOINT`, because tests run inside the container and cannot reach the public address
+- `StorageModule` creates the buckets on startup, so the test module must run `init()`, not only `compile()`
+- Clean the buckets with `cleanTestBuckets()` (`src/test/test-buckets.ts`), which refuses any bucket that is not a test one
+- Exercise presigned URLs with `fetch`, without credentials, like a real client would
+- Every multipart part except the last needs at least 5 MiB for the storage to assemble the file. Tests that only list parts can use tiny ones
 
 **Setup pattern:**
 ```typescript
-// In test module setup
-{
-  provide: 'STORAGE_CONFIG',
-  useValue: {
-    driver: 'local',
-    basePath: path.join(os.tmpdir(), 'streamtube-test-uploads'),
-  },
-}
+const module = await Test.createTestingModule({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] }),
+    StorageModule,
+  ],
+}).compile();
+await module.init(); // creates the test buckets
+
+beforeEach(() => cleanTestBuckets(module.get<S3Client>(INTERNAL_S3_CLIENT)));
 ```
 
 **Integration test:**
 ```typescript
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
+it('should answer a Range request with 206', async () => {
+  const video = { bucket: 'videos', key: `${randomUUID()}/original.mp4` } as const;
+  await storage.putObject(video, randomBytes(5000), 'video/mp4');
+  const url = await storage.presignRead(video, { expiresInSeconds: 60 });
 
-describe('StorageService (integration)', () => {
-  const testDir = path.join(os.tmpdir(), 'streamtube-test-uploads');
+  const response = await fetch(url, { headers: { Range: 'bytes=0-99' } });
 
-  afterAll(() => {
-    fs.rmSync(testDir, { recursive: true, force: true });
-  });
-
-  it('should upload and retrieve a file', async () => {
-    const buffer = Buffer.from('test content');
-    const key = await storageService.upload(buffer, 'test.txt');
-
-    const retrieved = await storageService.get(key);
-    expect(retrieved.toString()).toBe('test content');
-  });
+  expect(response.status).toBe(206);
 });
 ```
 

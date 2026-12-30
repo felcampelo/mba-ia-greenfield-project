@@ -1,12 +1,15 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
 import databaseConfig from '../config/database.config';
+import queueConfig from '../config/queue.config';
+import storageConfig from '../config/storage.config';
 
 const TEST_DB_NAME_PATTERN = /^[a-z0-9_]+_test$/;
 
 /**
- * Points the whole Jest run at a dedicated database and rebuilds it from the
- * migrations, so suites never touch the development data.
+ * Points the whole Jest run at a dedicated database, rebuilt from the
+ * migrations, and at dedicated buckets and queue keys, so suites never touch
+ * the development data.
  */
 export default async function globalSetup(): Promise<void> {
   const { name, ...connection } = databaseConfig();
@@ -45,6 +48,17 @@ export default async function globalSetup(): Promise<void> {
 
   // Inherited by every test file; dotenv does not override variables already set.
   process.env.DB_NAME = testDatabase;
+  isolateStorageAndQueue();
+}
+
+function isolateStorageAndQueue(): void {
+  const storage = storageConfig();
+  process.env.S3_BUCKET_VIDEOS = `${storage.videosBucket}-test`;
+  process.env.S3_BUCKET_THUMBNAILS = `${storage.thumbnailsBucket}-test`;
+  // Tests run inside the container, where the public address is unreachable.
+  process.env.S3_PUBLIC_ENDPOINT = storage.endpoint;
+  // Keeps the development worker from consuming jobs created by the tests.
+  process.env.QUEUE_PREFIX = `${queueConfig().prefix}_test`;
 }
 
 async function withDataSource(

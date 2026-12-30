@@ -13,6 +13,8 @@ docker compose ps   # all services must show status "running"
 Then verify each infrastructure service is actually ready to accept connections — not just running:
 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
+- **Object storage:** `docker compose exec minio silo healthcheck ready` — expect exit code 0
+- **Redis:** `docker compose exec redis redis-cli ping` — expect `PONG`
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
 
@@ -34,6 +36,10 @@ docker compose exec nestjs-api npm run start:dev
 Services:
 - `nestjs-api` — NestJS API, port `3000`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `minio` — S3-compatible object storage, API on port `9000`, console on `http://localhost:9001`, user/password `streamtube`. Uses `pgsty/silo`, a community fork: MinIO no longer publishes its own images, and the executable is named `silo`
+- `redis` — Redis 8, port `6379`, backs the BullMQ job queue. Must keep `maxmemory-policy noeviction`
+
+The development image includes FFmpeg because tests run in `nestjs-api`. The API process itself must never run it: video processing belongs to the worker.
 
 All verification and teardown commands run on the **host machine**:
 
@@ -84,7 +90,7 @@ curl http://localhost:3000
 
 ### Test execution
 
-Every Jest run uses a dedicated database, never the development one: `src/test/global-setup.ts` drops and recreates `${DB_NAME}_test` (`streamtube_test`) and applies the migrations before the first suite. Set `TEST_DB_NAME` (must end in `_test`) to use another database, e.g. to run the unit/integration and e2e commands at the same time.
+Every Jest run uses a dedicated database, never the development one: `src/test/global-setup.ts` drops and recreates `${DB_NAME}_test` (`streamtube_test`) and applies the migrations before the first suite. It also switches the run to the `-test` buckets and to the `streamtube_test` queue prefix. Set `TEST_DB_NAME` (must end in `_test`) to use another database, e.g. to run the unit/integration and e2e commands at the same time — in that case also give one of them different `S3_BUCKET_VIDEOS`, `S3_BUCKET_THUMBNAILS` and `QUEUE_PREFIX` values, since those are shared otherwise.
 
 Within a run, integration and e2e suites share that single test database. They **must** be run with `--runInBand`:
 
