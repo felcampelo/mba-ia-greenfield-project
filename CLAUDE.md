@@ -6,25 +6,35 @@ StreamTube — a video sharing platform (YouTube-like). Users can upload, manage
 
 More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
+**Current state:** Phases 01 (base setup), 02 (authentication, backend and frontend) and 03 (video upload and processing, backend only) are done. Until publishing arrives in Phase 04, only the owner can watch or download a video.
+
 ## Repository Structure
 
-This is a monorepo with two main areas:
+This is a monorepo with three main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API and video worker (NestJS 11, TypeScript, Express). Contains modules for auth, users, channels, videos, etc. See [nestjs-project/CLAUDE.md](nestjs-project/CLAUDE.md)
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` — Web interface (Next.js 16, App Router). See [next-frontend/CLAUDE.md](next-frontend/CLAUDE.md)
 
 ## Architecture (C4 Container Diagram)
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
-- **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **API** (Nest.js) → business rules, auth, reads/writes DB, signs storage URLs, publishes jobs to queue, sends emails. Video bytes never pass through it
+- **Video Worker** (Nest.js + FFmpeg) → consumes jobs from queue, extracts metadata and thumbnail, updates DB and storage. Same codebase as the API, in its own container
+- **Database** (PostgreSQL) → users, channels, videos (comments and likes come in Phase 06)
+- **Object Storage** (S3; MinIO locally) → video files and thumbnails, in two private buckets. Clients upload to it and stream from it directly, with signed URLs
+- **Message Queue** (BullMQ on Redis) → video processing job queue
 - **Email Service** (SMTP) → account confirmation and password recovery
+
+## Videos (Phase 03)
+
+A client uploads a file of up to 10 GB in parts, straight to the storage; the worker processes it; the owner streams or downloads it from the storage.
+
+- Endpoints, modules, status lifecycle, queue and storage rules: [nestjs-project/CLAUDE.md](nestjs-project/CLAUDE.md) → "Videos"
+- Why it works this way: [docs/decisions/technical-decisions-phase-03-videos.md](docs/decisions/technical-decisions-phase-03-videos.md)
+- Plan and progress: [docs/phases/phase-03-videos/](docs/phases/phase-03-videos/)
 
 ## Docker Networking
 
@@ -36,6 +46,8 @@ Inside a container, `localhost` refers to the container itself, not the host mac
 - **Wrong:** `DB_HOST=localhost`
 
 This applies to all environment variables, configuration files, and code that references service hosts.
+
+The one exception is `S3_PUBLIC_ENDPOINT`: it is never used to connect, only to sign the URLs handed to clients outside Docker, which cannot resolve `minio`.
 
 ## Working Principles
 

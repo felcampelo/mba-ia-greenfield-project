@@ -519,3 +519,11 @@ These points come from documentation only and must be tested during implementati
 - No candidate MinIO image was downloaded or run. The fork's behavior with presigned multipart uploads, `Range`/`206` and `MINIO_API_STALE_UPLOADS_EXPIRY` is assumed from its stated compatibility with upstream.
 - How much `ffprobe`/`ffmpeg` reads over HTTP from a multi-gigabyte file was not measured, including MP4 files with the index at the end.
 - The ESM-only packages (`pg-boss` 12, `@nestjs/bullmq` 12, `@tus/*`) were not run under this project's Jest setup; the incompatibility is a risk, not a confirmed failure.
+
+### Outcome During Implementation
+
+2026-12-30 — None of the decisions changed. What happened to each point above:
+
+- **MinIO fork:** confirmed with `pgsty/silo`. Presigned multipart uploads, resuming, `Range` with `206` and refusal of unsigned access all work (see SI-03.1 and SI-03.4 in `docs/phases/phase-03-videos/progress.md`). The 24-hour expiry is configured, but waiting for it to happen was not tested.
+- **FFmpeg over HTTP:** measured. From a 2.73 GB MP4 with the index at the end, it read about 95 MB for metadata and thumbnail (see `docs/phases/phase-03-videos/measurements.md`).
+- **ESM-only packages:** not tested, because the versions adopted (`@nestjs/bullmq` 11, AWS SDK v3) do not depend on them.

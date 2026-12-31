@@ -93,6 +93,7 @@ npm run test:e2e                         # End-to-end tests (always with --runIn
 
 npx tsc --noEmit                         # Type-check (required before declaring a task done)
 npm run lint                             # ESLint with auto-fix
+npm run openapi:export                   # Rewrite openapi.json; run after changing an endpoint or DTO
 npm run format                           # Prettier formatting
 ```
 
@@ -171,8 +172,71 @@ Whenever possible, prefer storing only the bare address in `.env` and composing 
 
 NestJS with standard module structure. Source lives in `src/`, compiled output in `dist/`.
 
-- Each domain feature gets its own module (e.g., `UsersModule`, `VideosModule`) registered in `AppModule`
+- Two entry points share this codebase: `src/main.ts` (`AppModule`, the HTTP API) and `src/worker.ts` (`WorkerModule`, the video worker, with no HTTP server)
+- Each domain feature gets its own module (e.g., `AuthModule`, `VideosModule`) registered in `AppModule`; `VideoProcessingModule` is the exception, registered only in `WorkerModule`
 - Controllers handle HTTP routing; Services hold business logic; both are scoped to their module
+
+## Videos
+
+Upload, processing, streaming and download of videos, delivered in Phase 03. Decisions (TD-01 to TD-14) are in `docs/decisions/technical-decisions-phase-03-videos.md`, and the full API contract in `docs/phases/phase-03-videos/phase-03-videos.md`.
+
+### Flow
+
+1. `POST /videos` creates the row as `draft` and opens a multipart upload in the storage.
+2. The client asks for signed URLs and sends each part with `PUT` directly to the storage. Interrupted uploads continue with only the missing parts, for up to 24 hours.
+3. `POST .../upload/complete` joins the parts, checks the real size, enqueues the job and moves the video to `processing`.
+4. The worker reads the file from the storage by signed URL, stores the metadata and the thumbnail and moves the video to `ready`, or to `error` with a reason.
+5. The owner gets a signed URL to stream (`Range` / `206`, answered by the storage) or download.
+
+**Video bytes never pass through the API.** Do not add an endpoint that receives or returns them.
+
+### Endpoints
+
+All require a JWT and only serve the owner. A video of someone else answers `404 VIDEO_NOT_FOUND`, exactly like one that does not exist.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /videos` | Create the draft and open the upload |
+| `GET /videos/{public_id}` | Status, metadata, error reason and thumbnail URL |
+| `GET /videos/{public_id}/upload` | Parts received and missing, to resume |
+| `POST /videos/{public_id}/upload/parts` | Sign upload URLs (valid for 1 hour) |
+| `POST /videos/{public_id}/upload/complete` | Finish the upload and enqueue the processing; safe to repeat |
+| `GET /videos/{public_id}/stream` | Playback URL (6 hours) |
+| `GET /videos/{public_id}/download` | Download URL with the original filename (6 hours) |
+
+`public_id` is a random 11-character id. The internal `id`, the `upload_id` and the storage keys are never exposed.
+
+### Modules
+
+| Folder | Responsibility | Loaded by |
+|---|---|---|
+| `src/videos/` | Entity `Video` (belongs to a channel), controller, upload (`VideoUploadService`), queries and URLs (`VideosService`), status transitions (`VideoStatusService`) | API; the worker loads only `VideoStatusModule` |
+| `src/storage/` | `StorageService`, the only code that talks to S3 | API and worker |
+| `src/queue/` | Job contract and `VideoProcessingProducer` | API and worker |
+| `src/media/` | `MediaService`: runs `ffprobe`/`ffmpeg` and decides which formats are accepted | Worker |
+| `src/video-processing/` | `VideoProcessor` (queue consumer) and `VideoProcessingService` | Worker |
+
+### Status
+
+`draft` → `processing` → `ready` or `error`. A `draft` also goes to `error` when the file does not have the declared size.
+
+- Change it only through `VideoStatusService`: each transition is an `UPDATE` conditioned on the current status, so repeated calls and duplicated jobs never move a video backwards.
+- `error_reason` is one of `UPLOAD_SIZE_MISMATCH`, `INVALID_VIDEO_FILE`, `UNSUPPORTED_FORMAT`, `PROCESSING_FAILED`.
+
+### Queue
+
+- BullMQ queue `video-processing`, job `process-video`, payload `{ "video_id": "<uuid>" }`. The video id is also the job id, so a video never has two jobs.
+- The job is enqueued **before** the video leaves `draft`, so the worker must accept a `draft` video.
+- Temporary failures: 3 attempts with exponential backoff from 30 seconds, then `PROCESSING_FAILED`. Rejected files (`MediaRejectedError`) end at the first attempt. The original file is always kept.
+
+### Storage
+
+- Two private buckets, created on startup: `S3_BUCKET_VIDEOS` (`{id}/original.{mp4|webm}`) and `S3_BUCKET_THUMBNAILS` (`{id}/default.jpg`).
+- `S3_ENDPOINT` is the address the containers use. `S3_PUBLIC_ENDPOINT` only signs URLs for clients outside Docker; signing with the wrong one produces URLs that do not open.
+
+### Accepted formats
+
+MP4 (H.264 with AAC) and WebM (VP8, VP9 or AV1 with Opus or Vorbis), with or without audio. Files are served as uploaded, never converted. Uploaded files are untrusted: keep the protocol and format lists of `MediaCommandRunner` restricted.
 
 ## Code Conventions
 

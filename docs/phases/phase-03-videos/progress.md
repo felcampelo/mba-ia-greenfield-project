@@ -10,7 +10,7 @@
   - Critérios verificados à mão com os containers no ar: healthcheck `200`, `noeviction`, FFmpeg 5.1.9 e objeto preservado após reiniciar o storage. As imagens foram baixadas sem login em registro.
   - A imagem `pgsty/silo` respondeu `206` a uma URL assinada com `Range` e `403` a um acesso sem assinatura, o que a research tinha deixado sem verificar. O multipart pré-assinado será verificado no SI-03.4.
   - A imagem de desenvolvimento passou de 265 MB para 871 MB por causa do FFmpeg.
-  - Fora do escopo: o `CLAUDE.md` da raiz ainda descreve a fila como "TBD".
+  - O `CLAUDE.md` da raiz ainda descrevia a fila como "TBD"; foi corrigido no fechamento da fase, junto com a seção de vídeos nos dois `CLAUDE.md`.
 
 ### SI-03.2 — Instalar Dependências e Configurar Storage e Fila
 - **Status:** completed
@@ -86,7 +86,7 @@
   - Largura e altura consideram a rotação gravada no arquivo, para um vídeo vertical de celular não aparecer como horizontal.
   - Se a trilha de vídeo termina antes dos 10%, a thumbnail usa o primeiro quadro.
   - O `ffprobe` não diferencia MKV de WebM: um MKV com codecs de WebM, enviado como `video/webm`, é aceito.
-  - Leitura por HTTP medida fora da suíte, com um servidor local que conta os bytes enviados: MP4 de 2,73 GB com índice no fim, 4,7 MB nos metadados e 90,7 MB na thumbnail (0,6 s no total); MP4 de 1,01 GB com índice no início, 6,6 MB e 21,2 MB; WebM de 1,25 GB, 1,8 MB e 22,5 MB. Falta medir a memória da API durante o upload (SI-03.16).
+  - Leitura por HTTP medida fora da suíte, com um servidor local que conta os bytes enviados: MP4 de 2,73 GB com índice no fim, 4,7 MB nos metadados e 90,7 MB na thumbnail (0,6 s no total); MP4 de 1,01 GB com índice no início, 6,6 MB e 21,2 MB; WebM de 1,25 GB, 1,8 MB e 22,5 MB. A memória da API durante o upload foi medida no SI-03.16.
 
 ### SI-03.11 — Processar Vídeo em Segundo Plano
 - **Status:** completed
@@ -112,7 +112,7 @@
 - **Status:** completed
 - **Tests:** 13 passing (3 unitários, 6 de integração, 4 e2e)
 - **Observations:**
-  - `VideoResponseDto` usa `@ApiProperty` explícito. Os tipos anuláveis não são inferidos corretamente, e o `openapi:export` roda pelo `ts-node`, sem o plugin do Swagger.
+  - `VideoResponseDto` usa `@ApiProperty` explícito. Os tipos anuláveis não são inferidos corretamente, e o `openapi:export` rodava pelo `ts-node`, sem o plugin do Swagger, até ser corrigido no SI-03.16.
   - A fábrica `createTestVideo` passou a aceitar um canal existente, para os testes e2e criarem vídeos do dono logado.
 
 ### SI-03.14 — Reproduzir Vídeo via Streaming

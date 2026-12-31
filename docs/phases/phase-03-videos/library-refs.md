@@ -20,6 +20,10 @@ libs:
     version: "^3.x"
     context7_id: "/aws/aws-sdk-js-v3"
     fetched_at: "2026-12-29T18:32:37-03:00"
+  "ffmpeg":
+    version: "5.1.9 (Debian 12 package, not an npm library)"
+    context7_id: "/websites/ffmpeg_documentation"
+    fetched_at: "2026-12-30"
 sources_mtime:
   docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-29T18:31:40.453559600-03:00"
 ---
@@ -152,3 +156,22 @@ const url = await getSignedUrl(publicClient, new GetObjectCommand({
 - The payload is unsigned and `content-type` is not signed by default, so the URL does not limit what is sent. This is why the size is checked again at completion.
 - `ResponseContentDisposition` overrides the header in the response without changing the object. A filename from the user must be encoded before it goes there.
 - Storage checks expiry on every request, including each `Range` request made while seeking.
+
+### ffmpeg
+
+**Source:** `/websites/ffmpeg_documentation`, consulted while implementing SI-03.10. Supports TD-08 and TD-09. A system tool installed by `nestjs-project/Dockerfile.dev`, so it has no entry in `package.json`.
+
+| Option | Command | Use |
+|--------|---------|-----|
+| `-protocol_whitelist` | both | "," separated list of allowed protocols; by default all are allowed |
+| `-format_whitelist` | both | "," separated list of allowed demuxers; by default all are allowed |
+| `-show_entries`, `-of json`, `-show_error` | `ffprobe` | Print only the chosen fields, and failures, as JSON |
+| `-ss` before `-i` | `ffmpeg` | Seeks to the closest seek point instead of reading up to it; with transcoding, the exact frame is still delivered |
+| `-map 0:V:0` | `ffmpeg` | First video stream that is not cover art (`v` in lowercase also matches cover art) |
+| `-frames:v 1` | `ffmpeg` | Stops after one frame |
+
+Behavior observed with version 5.1.9 while implementing, not taken from the documentation:
+
+- Restricting only the protocols is not enough: an HLS playlist renamed to `.mp4` is still recognized, and its HTTP addresses would be opened.
+- A connection lost while reading is reported with the same code as a corrupted file (`AVERROR_INVALIDDATA`, -1094995529).
+- Seeking past the end of the video track produces no output and exit code 0.
