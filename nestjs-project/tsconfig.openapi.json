@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./node_modules/.cache/openapi",
+    "incremental": false,
+    "sourceMap": false,
+    "declaration": false
+  }
+}

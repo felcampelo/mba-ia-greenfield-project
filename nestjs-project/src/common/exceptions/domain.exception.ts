@@ -65,6 +65,12 @@ export class VideoNotFoundException extends DomainException {
   }
 }
 
+export class VideoNotReadyException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_READY', 409, 'This video is not ready');
+  }
+}
+
 export class UploadNotInProgressException extends DomainException {
   constructor() {
     super(

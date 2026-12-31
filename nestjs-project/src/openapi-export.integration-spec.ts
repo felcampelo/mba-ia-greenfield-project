@@ -128,4 +128,56 @@ describe('exportSpec (integration)', () => {
       }
     }
   });
+
+  describe('video endpoints', () => {
+    // Success status first, then every error of the endpoint.
+    const VIDEO_ENDPOINTS = [
+      ['post', '/videos', ['201', '400', '401']],
+      ['get', '/videos/{publicId}', ['200', '401', '404']],
+      ['get', '/videos/{publicId}/stream', ['200', '401', '404', '409']],
+      ['get', '/videos/{publicId}/download', ['200', '401', '404', '409']],
+      ['get', '/videos/{publicId}/upload', ['200', '401', '404', '409', '410']],
+      [
+        'post',
+        '/videos/{publicId}/upload/parts',
+        ['200', '400', '401', '404', '409', '410'],
+      ],
+      [
+        'post',
+        '/videos/{publicId}/upload/complete',
+        ['202', '401', '404', '409', '410', '422', '503'],
+      ],
+    ] as const;
+
+    interface Spec {
+      paths: Record<string, Record<string, { responses: object }>>;
+      components: { schemas: Record<string, { properties: object }> };
+    }
+
+    it.each(VIDEO_ENDPOINTS)(
+      'documents every response of %s %s',
+      (method, path, statuses) => {
+        const { paths } = document as unknown as Spec;
+
+        expect(Object.keys(paths[path][method].responses)).toEqual(statuses);
+      },
+    );
+
+    it('are up to date in the committed openapi.json', () => {
+      const committed = JSON.parse(
+        readFileSync('openapi.json', 'utf-8'),
+      ) as Spec;
+
+      for (const [method, path] of VIDEO_ENDPOINTS) {
+        expect(committed.paths[path]?.[method]).toEqual(
+          (document as unknown as Spec).paths[path][method],
+        );
+      }
+      // Request fields come from the Swagger plugin, which only runs in the
+      // build: without it, the file is generated with empty DTOs.
+      expect(
+        Object.keys(committed.components.schemas.CreateVideoDto.properties),
+      ).toEqual(['filename', 'content_type', 'size_bytes']);
+    });
+  });
 });

@@ -1,15 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { VideoNotFoundException } from '../common/exceptions/domain.exception';
-import { Video } from './entities/video.entity';
+import {
+  VideoNotFoundException,
+  VideoNotReadyException,
+} from '../common/exceptions/domain.exception';
+import { StorageService } from '../storage/storage.service';
+import type { VideoResponseDto } from './dto/video-response.dto';
+import type { VideoUrlResponseDto } from './dto/video-url-response.dto';
+import { Video, VideoStatus } from './entities/video.entity';
 import { isPublicId } from './public-id.util';
+
+const READ_URL_TTL_SECONDS = 6 * 60 * 60;
 
 @Injectable()
 export class VideosService {
   constructor(
     @InjectRepository(Video)
     private readonly videoRepository: Repository<Video>,
+    private readonly storageService: StorageService,
   ) {}
 
   /**
@@ -25,5 +34,74 @@ export class VideosService {
       : null;
     if (!video) throw new VideoNotFoundException();
     return video;
+  }
+
+  async getDetails(
+    publicId: string,
+    userId: string,
+  ): Promise<VideoResponseDto> {
+    const video = await this.findOwned(publicId, userId);
+    return {
+      public_id: video.public_id,
+      title: video.title,
+      status: video.status,
+      error_reason: video.error_reason,
+      original_filename: video.original_filename,
+      content_type: video.content_type,
+      size_bytes: video.size_bytes,
+      duration_seconds: video.duration_seconds,
+      width: video.width,
+      height: video.height,
+      video_codec: video.video_codec,
+      audio_codec: video.audio_codec,
+      container: video.container,
+      thumbnail_url: await this.signThumbnail(video),
+      created_at: video.created_at.toISOString(),
+    };
+  }
+
+  /** The storage serves the file and answers `Range` requests by itself. */
+  async getStreamUrl(
+    publicId: string,
+    userId: string,
+  ): Promise<VideoUrlResponseDto> {
+    return this.signOriginal(await this.findReady(publicId, userId));
+  }
+
+  /** Makes the browser save the file, with the name it was uploaded with. */
+  async getDownloadUrl(
+    publicId: string,
+    userId: string,
+  ): Promise<VideoUrlResponseDto> {
+    const video = await this.findReady(publicId, userId);
+    return this.signOriginal(video, { downloadAs: video.original_filename });
+  }
+
+  private async findReady(publicId: string, userId: string): Promise<Video> {
+    const video = await this.findOwned(publicId, userId);
+    if (video.status !== VideoStatus.READY) throw new VideoNotReadyException();
+    return video;
+  }
+
+  private async signOriginal(
+    video: Video,
+    options: { downloadAs?: string } = {},
+  ): Promise<VideoUrlResponseDto> {
+    const expiresAt = new Date(Date.now() + READ_URL_TTL_SECONDS * 1000);
+    const url = await this.storageService.presignRead(
+      { bucket: 'videos', key: video.storage_key },
+      { expiresInSeconds: READ_URL_TTL_SECONDS, ...options },
+    );
+    return { url, expires_at: expiresAt.toISOString() };
+  }
+
+  private async signThumbnail({
+    thumbnail_key,
+  }: Video): Promise<string | null> {
+    if (thumbnail_key === null) return null;
+    return this.storageService.presignRead(
+      { bucket: 'thumbnails', key: thumbnail_key },
+      { expiresInSeconds: READ_URL_TTL_SECONDS },
+    );
   }
 }

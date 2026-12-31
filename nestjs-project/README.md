@@ -57,6 +57,58 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Envio e reprodução de vídeos
+
+O arquivo vai do cliente direto para o storage, em partes, sem passar pela API. Por isso um arquivo de 10 GB não ocupa memória nem banda dela.
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as API
+    participant S as Storage
+    participant W as Worker
+    C->>A: POST /videos
+    A-->>C: public_id, tamanho e número de partes
+    C->>A: POST /videos/{id}/upload/parts
+    A-->>C: uma URL assinada por parte
+    C->>S: PUT de cada parte
+    C->>A: POST /videos/{id}/upload/complete
+    A->>W: job na fila
+    A-->>C: 202, em processamento
+    W->>S: lê metadados e grava a thumbnail
+    C->>A: GET /videos/{id}
+    A-->>C: ready
+    C->>A: GET /videos/{id}/stream
+    A-->>C: URL assinada
+    C->>S: GET com Range
+```
+
+O processamento depende do container `video-worker`, que inicia junto com `docker compose up -d`.
+
+### Passo a passo
+
+1. **Iniciar:** `POST /videos` com `filename`, `content_type` (`video/mp4` ou `video/webm`) e `size_bytes`, o tamanho exato. A resposta traz `public_id`, `part_size_bytes` e `part_count`.
+2. **Assinar:** `POST /videos/{public_id}/upload/parts` com `part_numbers`, a partir de 1. Cada URL vale por 1 hora e pode ser pedida de novo.
+3. **Enviar:** `PUT` de cada parte na sua URL, sem o header `Authorization`. Todas têm `part_size_bytes` (64 MiB), menos a última, que leva o resto. A ordem não importa, e podem ir em paralelo.
+4. **Concluir:** `POST /videos/{public_id}/upload/complete`. Se faltar alguma parte, a resposta é `409`; envie-a e repita a chamada.
+5. **Acompanhar:** `GET /videos/{public_id}` até o `status` ser `ready` ou `error`. Em caso de erro, `error_reason` diz o motivo.
+6. **Assistir ou baixar:** `GET /videos/{public_id}/stream` ou `/download`. As URLs valem por 6 horas e funcionam sem login: trate-as como senhas.
+
+### Retomar um envio interrompido
+
+`GET /videos/{public_id}/upload` devolve `missing_parts`. Assine e envie só essas partes e conclua normalmente. O storage guarda as partes por 24 horas; depois disso a resposta é `410`, e é preciso começar de novo.
+
+### Formatos aceitos
+
+| Container | Vídeo | Áudio |
+|-----------|-------|-------|
+| MP4 | H.264 | AAC, ou sem áudio |
+| WebM | VP8, VP9 ou AV1 | Opus, Vorbis, ou sem áudio |
+
+Outros formatos terminam em `error` com `UNSUPPORTED_FORMAT`. Os vídeos não são convertidos.
+
+Há requisições prontas para todos os endpoints em [`api.http`](api.http), e o contrato completo está em [`openapi.json`](openapi.json). Depois de mudar um endpoint ou DTO, atualize o contrato com `npm run openapi:export`, dentro do container.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

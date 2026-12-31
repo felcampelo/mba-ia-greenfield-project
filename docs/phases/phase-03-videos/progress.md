@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 12/16 completed
+**Status:** completed
+**SIs:** 16/16 completed
 
 ### SI-03.1 — Preparar Serviços de Storage, Fila e FFmpeg no Docker
 - **Status:** completed
@@ -109,21 +109,26 @@
   - `stop_grace_period: 1m` no compose, porque os 10 s padrão podem não bastar para terminar um job.
 
 ### SI-03.13 — Consultar Vídeo pela URL Única
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 13 passing (3 unitários, 6 de integração, 4 e2e)
+- **Observations:**
+  - `VideoResponseDto` usa `@ApiProperty` explícito. Os tipos anuláveis não são inferidos corretamente, e o `openapi:export` roda pelo `ts-node`, sem o plugin do Swagger.
+  - A fábrica `createTestVideo` passou a aceitar um canal existente, para os testes e2e criarem vídeos do dono logado.
 
 ### SI-03.14 — Reproduzir Vídeo via Streaming
-- **Status:** pending
-- **Tests:** pending
+- **Status:** completed
+- **Tests:** 8 passing (4 unitários, 1 de integração, 3 e2e)
 - **Observations:** none
 
 ### SI-03.15 — Baixar Vídeo
-- **Status:** pending
-- **Tests:** pending
+- **Status:** completed
+- **Tests:** 8 passing (4 unitários, 1 de integração, 3 e2e)
 - **Observations:** none
 
 ### SI-03.16 — Verificar Fluxo Completo e Publicar Contrato
-- **Status:** pending
-- **Tests:** pending
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 10 passing (8 de integração, 2 e2e)
+- **Observations:**
+  - Medições em `measurements.md`: com um arquivo de 4 GiB, a memória da API foi de 188 para 205 MB.
+  - `openapi:export` agora compila com o plugin do Swagger, em `node_modules/.cache/openapi`. Pelo `ts-node`, o plugin não rodava, e os DTOs de entrada saíam vazios. A correção também completou os DTOs de autenticação no `openapi.json`.
+  - O teste do fluxo completo usa um vídeo real completado até passar de 64 MiB, para exigir duas partes sem codificar um arquivo grande.

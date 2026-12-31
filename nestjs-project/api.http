@@ -118,3 +118,79 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS
+# ─────────────────────────────────────────────
+# Os exemplos enviam um arquivo pequeno (uma parte só). Para arquivos maiores que
+# 64 MiB e para retomar um envio, veja o roteiro em README.md.
+#
+# Antes de começar: faça o login (4), coloque um vídeo em ./video.mp4 e informe o
+# tamanho exato dele em bytes:
+@videoSize = 1048576
+
+# Capturado automaticamente da resposta de "Iniciar upload"
+@videoId = {{createVideo.response.body.$.public_id}}
+
+
+### 10. Iniciar upload — cria o vídeo como rascunho
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "filename": "video.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": {{videoSize}}
+}
+
+
+### 11. Assinar as URLs das partes — cada uma vale por 1 hora
+# @name signParts
+POST {{baseUrl}}/videos/{{videoId}}/upload/parts
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "part_numbers": [1]
+}
+
+
+### 12. Enviar a parte 1 direto ao storage — sem o header Authorization
+PUT {{signParts.response.body.$.parts[0].url}}
+
+< ./video.mp4
+
+
+### 13. Consultar o andamento — partes recebidas e faltantes
+GET {{baseUrl}}/videos/{{videoId}}/upload
+Authorization: Bearer {{accessToken}}
+
+
+### 14. Concluir o upload — confere o arquivo e enfileira o processamento
+POST {{baseUrl}}/videos/{{videoId}}/upload/complete
+Authorization: Bearer {{accessToken}}
+
+
+### 15. Consultar o vídeo — repita até o status ser "ready" ou "error"
+GET {{baseUrl}}/videos/{{videoId}}
+Authorization: Bearer {{accessToken}}
+
+
+### 16. Obter a URL de reprodução — vale por 6 horas
+# @name streamVideo
+GET {{baseUrl}}/videos/{{videoId}}/stream
+Authorization: Bearer {{accessToken}}
+
+
+### 17. Reproduzir só um trecho — o storage responde 206
+GET {{streamVideo.response.body.$.url}}
+Range: bytes=0-1023
+
+
+### 18. Obter a URL de download — vale por 6 horas
+GET {{baseUrl}}/videos/{{videoId}}/download
+Authorization: Bearer {{accessToken}}
