@@ -194,3 +194,8 @@ Range: bytes=0-1023
 ### 18. Obter a URL de download — vale por 6 horas
 GET {{baseUrl}}/videos/{{videoId}}/download
 Authorization: Bearer {{accessToken}}
+
+
+### 19. Listar os próprios vídeos — do mais novo para o mais antigo
+GET {{baseUrl}}/videos?page=1&limit=20
+Authorization: Bearer {{accessToken}}

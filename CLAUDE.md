@@ -6,7 +6,7 @@ StreamTube — a video sharing platform (YouTube-like). Users can upload, manage
 
 More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
-**Current state:** Phases 01 (base setup), 02 (authentication, backend and frontend) and 03 (video upload and processing, backend only) are done. Until publishing arrives in Phase 04, only the owner can watch or download a video.
+**Current state:** Phases 01 (base setup), 02 (authentication, backend and frontend) and 03 (video upload and processing) are done. Phase 03 was planned as backend only; the video screens in `next-frontend/` were added afterwards, outside its scope, to exercise it (see [frontend-extra.md](docs/phases/phase-03-videos/frontend-extra.md)). Until publishing arrives in Phase 04, only the owner can watch or download a video.
 
 ## Repository Structure
 

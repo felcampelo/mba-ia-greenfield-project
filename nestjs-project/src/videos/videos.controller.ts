@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -19,7 +20,9 @@ import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { CreateVideoDto } from './dto/create-video.dto';
+import { ListVideosDto } from './dto/list-videos.dto';
 import { SignUploadPartsDto } from './dto/sign-upload-parts.dto';
+import { VideoListResponseDto } from './dto/video-list-response.dto';
 import { VideoResponseDto } from './dto/video-response.dto';
 import { VideoUrlResponseDto } from './dto/video-url-response.dto';
 import {
@@ -82,6 +85,34 @@ export class VideosController {
     @Body() dto: CreateVideoDto,
   ): Promise<StartedUpload> {
     return this.videoUploadService.start(user.sub, dto);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'List your videos',
+    description:
+      'Lists the videos of the channel of the authenticated user, newest first, in any status.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Page of videos',
+    type: VideoListResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid page or limit',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  list(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: ListVideosDto,
+  ): Promise<VideoListResponseDto> {
+    return this.videosService.list(user.sub, query);
   }
 
   @Get(':publicId')

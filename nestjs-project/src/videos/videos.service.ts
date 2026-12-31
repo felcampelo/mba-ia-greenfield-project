@@ -6,12 +6,15 @@ import {
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
 import { StorageService } from '../storage/storage.service';
+import type { ListVideosDto } from './dto/list-videos.dto';
+import type { VideoListResponseDto } from './dto/video-list-response.dto';
 import type { VideoResponseDto } from './dto/video-response.dto';
 import type { VideoUrlResponseDto } from './dto/video-url-response.dto';
 import { Video, VideoStatus } from './entities/video.entity';
 import { isPublicId } from './public-id.util';
 
 const READ_URL_TTL_SECONDS = 6 * 60 * 60;
+const DEFAULT_PAGE_SIZE = 20;
 
 @Injectable()
 export class VideosService {
@@ -40,7 +43,28 @@ export class VideosService {
     publicId: string,
     userId: string,
   ): Promise<VideoResponseDto> {
-    const video = await this.findOwned(publicId, userId);
+    return this.describe(await this.findOwned(publicId, userId));
+  }
+
+  /** Videos of the user's own channel in any status, newest first. */
+  async list(
+    userId: string,
+    { page = 1, limit = DEFAULT_PAGE_SIZE }: ListVideosDto,
+  ): Promise<VideoListResponseDto> {
+    const [videos, total] = await this.videoRepository.findAndCount({
+      where: { channel: { user_id: userId } },
+      // The id settles ties, so no video repeats or goes missing across pages.
+      order: { created_at: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    const items = await Promise.all(
+      videos.map((video) => this.describe(video)),
+    );
+    return { items, total, page, limit };
+  }
+
+  private async describe(video: Video): Promise<VideoResponseDto> {
     return {
       public_id: video.public_id,
       title: video.title,

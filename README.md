@@ -128,7 +128,7 @@ Sufixos: `*.test.ts(x)` (unitário), `*.integration.test.ts(x)` (Route Handlers 
 
 ## ✅ Funcionalidades implementadas
 
-**Fase 01 — Configuração base** e **Fase 02 — Autenticação** estão concluídas (backend + frontend). **Fase 03 — Upload e processamento de vídeos** está concluída no backend, que é o seu escopo.
+**Fase 01 — Configuração base** e **Fase 02 — Autenticação** estão concluídas (backend + frontend). **Fase 03 — Upload e processamento de vídeos** está concluída no backend, que era o seu escopo, e tem telas extras para testá-la.
 
 ### Autenticação (Fase 02)
 
@@ -165,11 +165,21 @@ Fluxo completo de **envio em partes → processamento em segundo plano → strea
 | `POST /videos/{public_id}/upload/parts` | Assina as URLs de envio das partes |
 | `GET /videos/{public_id}/upload` | Informa as partes que faltam, para retomar |
 | `POST /videos/{public_id}/upload/complete` | Conclui o upload e enfileira o processamento |
+| `GET /videos` | Lista os vídeos do dono |
 | `GET /videos/{public_id}` | Status, metadados e thumbnail |
 | `GET /videos/{public_id}/stream` | URL de reprodução, com suporte a `Range` |
 | `GET /videos/{public_id}/download` | URL de download, com o nome original |
 
 O worker extrai duração, resolução e codecs e gera a thumbnail com FFmpeg. Falhas temporárias são tentadas até 3 vezes. O passo a passo do upload está no [README do backend](nestjs-project/README.md), e o planejamento e as medições com arquivos grandes, em [`docs/phases/phase-03-videos`](docs/phases/phase-03-videos).
+
+#### Telas de vídeo — fora do escopo
+
+> O frontend não fazia parte do escopo da Fase 03. Mesmo assim, decidi criar telas para testar tudo o que foi implementado como um usuário faria. Elas foram feitas depois da fase concluída e não passaram pelo processo de planejamento do projeto.
+
+- `/videos` — envio com progresso, pausa e retomada, e a lista dos vídeos com status e thumbnail.
+- `/videos/{public_id}` — player, metadados e download.
+
+O que foi feito, como rodar e as limitações estão em [Telas de Vídeo (fora do escopo)](docs/phases/phase-03-videos/frontend-extra.md).
 
 ## 🛠️ Estrutura do Projeto
 
@@ -181,7 +191,7 @@ green-field-ia-project/
 │   │   ├── phase-01-configuracao-base/
 │   │   ├── phase-02-auth/               # Auth (backend)
 │   │   ├── phase-02-auth-frontend/      # Auth (frontend)
-│   │   └── phase-03-videos/             # Vídeos (backend)
+│   │   └── phase-03-videos/             # Vídeos (backend) e registro das telas extras
 │   └── diagrams/
 │       └── software-arch.mermaid        # Diagrama de arquitetura (C4)
 ├── nestjs-project/                      # Backend API (NestJS 11)
@@ -203,8 +213,8 @@ green-field-ia-project/
 │   └── Dockerfile.dev
 ├── next-frontend/                       # Frontend (Next.js 16, App Router)
 │   ├── app/                             # Rotas, layouts, páginas e Route Handlers BFF
-│   ├── components/                      # Componentes de auth, UI (shadcn) e ícones
-│   ├── lib/                             # env, api (openapi-fetch), auth/session
+│   ├── components/                      # Componentes de auth, vídeos, UI (shadcn) e ícones
+│   ├── lib/                             # env, api (openapi-fetch), auth/session, videos
 │   ├── mocks/                           # MSW (handlers + server)
 │   ├── tests/                           # E2E (Playwright)
 │   ├── compose.yaml                     # Docker Compose (dev server)
@@ -221,7 +231,7 @@ green-field-ia-project/
 |------|-----------|--------|
 | **01** | Configuração Base do Projeto | ✅ Concluída |
 | **02** | Cadastro, Login e Gerenciamento de Conta | ✅ Concluída |
-| **03** | Upload e Processamento de Vídeos | ✅ Concluída (backend) |
+| **03** | Upload e Processamento de Vídeos | ✅ Concluída (backend; telas extras fora do escopo) |
 | **04** | Gerenciamento de Vídeos e Canal | ⏳ Planejada |
 | **05** | Página de Visualização do Vídeo | ⏳ Planejada |
 | **06** | Interações Sociais (Likes, Comentários, Inscrições) | ⏳ Planejada |

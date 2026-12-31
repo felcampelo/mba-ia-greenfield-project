@@ -197,6 +197,7 @@ All require a JWT and only serve the owner. A video of someone else answers `404
 | Endpoint | Purpose |
 |---|---|
 | `POST /videos` | Create the draft and open the upload |
+| `GET /videos` | List the owner's videos, newest first (`page`, `limit`). Added for the video screens, outside the Phase 03 plan |
 | `GET /videos/{public_id}` | Status, metadata, error reason and thumbnail URL |
 | `GET /videos/{public_id}/upload` | Parts received and missing, to resume |
 | `POST /videos/{public_id}/upload/parts` | Sign upload URLs (valid for 1 hour) |

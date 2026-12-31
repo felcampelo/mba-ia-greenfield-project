@@ -55,3 +55,46 @@ export type RefreshTokenPair =
 // Shared error envelope (all auth 4xx responses)
 export type ApiErrorEnvelope =
   paths["/auth/register"]["post"]["responses"][400]["content"]["application/json"];
+
+// ─── Videos ───────────────────────────────────────────────────────────────────
+
+/**
+ * The upload operations declare inline response schemas without `required`, so
+ * the generator marks every field as optional although the API always sends them.
+ */
+type AlwaysPresent<T> = T extends (infer Item)[]
+  ? AlwaysPresent<Item>[]
+  : T extends object
+    ? { [Key in keyof T]-?: AlwaysPresent<Exclude<T[Key], undefined>> }
+    : T;
+
+export type Video =
+  paths["/videos/{publicId}"]["get"]["responses"][200]["content"]["application/json"];
+
+export type VideoList =
+  paths["/videos"]["get"]["responses"][200]["content"]["application/json"];
+
+export type VideoUrl =
+  paths["/videos/{publicId}/stream"]["get"]["responses"][200]["content"]["application/json"];
+
+export type CreateVideoDto =
+  paths["/videos"]["post"]["requestBody"]["content"]["application/json"];
+
+export type SignUploadPartsDto =
+  paths["/videos/{publicId}/upload/parts"]["post"]["requestBody"]["content"]["application/json"];
+
+export type StartedUpload = AlwaysPresent<
+  paths["/videos"]["post"]["responses"][201]["content"]["application/json"]
+>;
+
+export type UploadProgress = AlwaysPresent<
+  paths["/videos/{publicId}/upload"]["get"]["responses"][200]["content"]["application/json"]
+>;
+
+export type SignedParts = AlwaysPresent<
+  paths["/videos/{publicId}/upload/parts"]["post"]["responses"][200]["content"]["application/json"]
+>;
+
+export type CompletedUpload = AlwaysPresent<
+  paths["/videos/{publicId}/upload/complete"]["post"]["responses"][202]["content"]["application/json"]
+>;

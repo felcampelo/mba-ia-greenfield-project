@@ -133,6 +133,7 @@ describe('exportSpec (integration)', () => {
     // Success status first, then every error of the endpoint.
     const VIDEO_ENDPOINTS = [
       ['post', '/videos', ['201', '400', '401']],
+      ['get', '/videos', ['200', '400', '401']],
       ['get', '/videos/{publicId}', ['200', '401', '404']],
       ['get', '/videos/{publicId}/stream', ['200', '401', '404', '409']],
       ['get', '/videos/{publicId}/download', ['200', '401', '404', '409']],
@@ -169,8 +170,8 @@ describe('exportSpec (integration)', () => {
       ) as Spec;
 
       for (const [method, path] of VIDEO_ENDPOINTS) {
-        expect(committed.paths[path]?.[method]).toEqual(
-          (document as unknown as Spec).paths[path][method],
+        expect(committed.paths[path]?.[method].responses).toEqual(
+          (document as unknown as Spec).paths[path][method].responses,
         );
       }
       // Request fields come from the Swagger plugin, which only runs in the

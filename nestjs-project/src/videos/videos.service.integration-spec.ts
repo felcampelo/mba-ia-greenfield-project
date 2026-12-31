@@ -92,6 +92,51 @@ describe('VideosService (integration)', () => {
     });
   });
 
+  describe('list', () => {
+    it('should return only the videos of the user, newest first, in pages', async () => {
+      const { video, userId } = await createOwnedVideo();
+      const { channel_id } = video;
+      const at = (minute: number) => new Date(2030, 0, 1, 0, minute);
+      const second = await createTestVideo(dataSource, {
+        channel_id,
+        created_at: at(1),
+      });
+      const third = await createTestVideo(dataSource, {
+        channel_id,
+        created_at: at(2),
+      });
+      await createOwnedVideo();
+
+      const first = await service.list(userId, { page: 1, limit: 2 });
+      const last = await service.list(userId, { page: 2, limit: 2 });
+
+      expect(first).toMatchObject({ total: 3, page: 1, limit: 2 });
+      expect(first.items.map((item) => item.public_id)).toEqual([
+        third.public_id,
+        second.public_id,
+      ]);
+      expect(last.items.map((item) => item.public_id)).toEqual([
+        video.public_id,
+      ]);
+    });
+
+    it('should not repeat videos created at the same instant across pages', async () => {
+      const { video, userId } = await createOwnedVideo();
+      const same = {
+        channel_id: video.channel_id,
+        created_at: video.created_at,
+      };
+      for (let i = 0; i < 4; i++) await createTestVideo(dataSource, same);
+
+      const pages = await Promise.all(
+        [1, 2, 3, 4, 5].map((page) => service.list(userId, { page, limit: 1 })),
+      );
+
+      const ids = pages.flatMap(({ items }) => items.map((v) => v.public_id));
+      expect(new Set(ids).size).toBe(5);
+    });
+  });
+
   describe('getDetails', () => {
     const NO_METADATA = {
       duration_seconds: null,

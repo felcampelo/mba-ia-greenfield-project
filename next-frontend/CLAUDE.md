@@ -136,7 +136,16 @@ Source of decisions: `docs/decisions/technical-decisions-next-frontend-openapi-t
 
 The concrete value of `API_URL` depends on Docker Compose topology (e.g., `http://nestjs-api:3000` on a shared Compose network vs `http://host.docker.internal:3000` from a separate stack). The stacks are currently separate — networking integration is deferred to its own infra task; in the meantime, `.env.local` carries whichever value the local environment can reach.
 
-Media streaming will eventually come from Object Storage (S3/MinIO) — TBD.
+Video files are the one exception to the BFF: the browser sends them to, and plays them from, the Object Storage (S3/MinIO) directly, using signed URLs that the API returns through the BFF.
+
+### Videos
+
+`/videos` (upload and list) and `/videos/[publicId]` (player, metadata, download). Built outside the Phase 03 scope to exercise its backend; what they cover and their limits are in `docs/phases/phase-03-videos/frontend-extra.md`.
+
+- `app/api/videos/**` — one Route Handler per video endpoint. All use `forward()` from `lib/api/forward.ts`, which adds the access token and renews the session.
+- `lib/videos/upload-manager.ts` — owns the uploads of the page: queue, pause, resume and retries. It lives outside React, provided by `UploadProvider` in the root layout, so uploads survive navigation.
+- `lib/videos/send-parts.ts` and `put-part.ts` — send the parts to the storage, three at a time.
+- `hooks/use-polled-resource.ts` — loads data and repeats while it can still change (e.g. a video in processing).
 
 Refer to the C4 container diagram at `docs/diagrams/software-arch.mermaid` for the full system view.
 

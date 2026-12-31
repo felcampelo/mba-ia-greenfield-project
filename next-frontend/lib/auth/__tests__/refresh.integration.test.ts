@@ -29,9 +29,14 @@ const SEED_SESSION = {
   channelSlug: "alice",
 };
 
+// A refresh is remembered by its token, so each test needs its own.
+let sessionCount = 0;
+let currentRefreshToken = "";
+
 beforeEach(async () => {
   cookieMap.clear();
-  await setSession(SEED_SESSION);
+  currentRefreshToken = `old-refresh-token-${++sessionCount}`;
+  await setSession({ ...SEED_SESSION, refreshToken: currentRefreshToken });
 });
 
 describe("withRefresh", () => {
@@ -89,6 +94,44 @@ describe("withRefresh", () => {
     ]);
 
     expect(refreshCalls).toBe(1);
+  });
+
+  it("reuses the result for a request that still carries the old cookie", async () => {
+    const usedTokens: unknown[] = [];
+    server.use(
+      http.get(UPSTREAM_URL, () => new HttpResponse(null, { status: 401 })),
+      http.post(`${env.API_URL}/auth/refresh`, async ({ request }) => {
+        usedTokens.push(((await request.json()) as Record<string, unknown>).refresh_token);
+        return HttpResponse.json({ access_token: "new-at", refresh_token: "new-rt" });
+      })
+    );
+    await withRefresh(() => fetch(UPSTREAM_URL));
+    // The browser sent this one before receiving the renewed cookie.
+    await setSession({ ...SEED_SESSION, refreshToken: currentRefreshToken });
+
+    await withRefresh(() => fetch(UPSTREAM_URL));
+
+    expect(usedTokens).toEqual([currentRefreshToken]);
+    expect((await getSession()).refreshToken).toBe("new-rt");
+  });
+
+  it("does not share the result between sessions", async () => {
+    server.use(
+      http.get(UPSTREAM_URL, () => new HttpResponse(null, { status: 401 })),
+      http.post(`${env.API_URL}/auth/refresh`, async ({ request }) => {
+        const { refresh_token } = (await request.json()) as { refresh_token: string };
+        return HttpResponse.json({
+          access_token: `at-for-${refresh_token}`,
+          refresh_token: `rt-for-${refresh_token}`,
+        });
+      })
+    );
+    await withRefresh(() => fetch(UPSTREAM_URL));
+    await setSession({ ...SEED_SESSION, refreshToken: "another-user" });
+
+    await withRefresh(() => fetch(UPSTREAM_URL));
+
+    expect((await getSession()).accessToken).toBe("at-for-another-user");
   });
 
   it("destroys the session and returns 401 when refresh itself fails", async () => {

@@ -539,6 +539,75 @@
         "tags": [
           "videos"
         ]
+      },
+      "get": {
+        "description": "Lists the videos of the channel of the authenticated user, newest first, in any status.",
+        "operationId": "VideosController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page to return, starting at 1, which is the default.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Videos per page. Defaults to 20.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of videos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoListResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page or limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List your videos",
+        "tags": [
+          "videos"
+        ]
       }
     },
     "/videos/{publicId}": {
@@ -1306,6 +1375,36 @@
           "container",
           "thumbnail_url",
           "created_at"
+        ]
+      },
+      "VideoListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoResponseDto"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 42,
+            "description": "Videos of the user across all pages"
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "example": 20
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
         ]
       },
       "VideoUrlResponseDto": {

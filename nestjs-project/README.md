@@ -94,6 +94,8 @@ O processamento depende do container `video-worker`, que inicia junto com `docke
 5. **Acompanhar:** `GET /videos/{public_id}` até o `status` ser `ready` ou `error`. Em caso de erro, `error_reason` diz o motivo.
 6. **Assistir ou baixar:** `GET /videos/{public_id}/stream` ou `/download`. As URLs valem por 6 horas e funcionam sem login: trate-as como senhas.
 
+`GET /videos` lista os vídeos do dono, do mais novo para o mais antigo, com `page` e `limit` (20 por padrão, no máximo 50).
+
 ### Retomar um envio interrompido
 
 `GET /videos/{public_id}/upload` devolve `missing_parts`. Assine e envie só essas partes e conclua normalmente. O storage guarda as partes por 24 horas; depois disso a resposta é `410`, e é preciso começar de novo.
